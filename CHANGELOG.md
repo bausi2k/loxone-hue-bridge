@@ -6,6 +6,13 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 [![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/bausi2k)
 
+## [2.20.1] - 2026-12-14
+**Weißton wieder wie bis 2.19** – Die Umstellung auf echte Kelvin in 2.20.0 hat alle in Loxone eingestellten Weißtöne verschoben. Sie wird zurückgenommen.
+
+### 🐛 Behoben
+- **Weißton wie bis 2.19.** Der Loxone-Bereich 2700–6500 K wird wieder auf den Bereich der Lampe gestreckt. Bestehende Stimmungen sehen aus wie vor 2.20.0. Wer nach 2.20.0 Werte in Loxone angepasst hat, stellt sie zurück.
+- **Lampen mit weitem Weißton-Bereich** wie die Hue play table lamp (50–1000 Mirek) werden höchstens auf 153–500 Mirek gestreckt. Sie verhalten sich damit wie eine Standardlampe und landen bei 2700 K nicht mehr bei 1000 K.
+
 ## [2.20.0] - 2026-12-14
 **Weißton wie in Loxone eingestellt** – Die Bridge setzt die Farbtemperatur aus Loxone jetzt in echten Kelvin. Drei gemeldete Geräte sind neu im Katalog.
 
