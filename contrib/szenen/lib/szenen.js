@@ -1,54 +1,5 @@
 'use strict';
 
-// Hue API v2. Eine Szene bleibt auf der Bridge, inklusive Farbverläufen und Zeitplänen.
-const ressourcen = ['scene', 'smart_scene'];
-
-function istSzene(typ) {
-    return ressourcen.includes(typ);
-}
-
-function ziele(daten) {
-    const gruppen = new Map([...(daten.room || []), ...(daten.zone || [])]
-        .map(g => [g.id, g.metadata?.name]));
-    const liste = [];
-    for (const type of ressourcen) {
-        for (const s of daten[type] || []) {
-            if (!s.id || !s.metadata?.name) continue;
-            const ort = gruppen.get(s.group?.rid);
-            const art = type === 'scene' ? 'Szene' : '24h-Szene';
-            const name = [art, ort, s.metadata.name].filter(Boolean).join(' · ');
-            liste.push({ uuid: s.id, name, type });
-        }
-    }
-    return liste;
-}
-
-// null = ungültiger Befehl. Die fallende Flanke einer normalen Szene bleibt wirkungslos.
-function befehl(typ, wert) {
-    const v = String(wert).toLowerCase();
-    if (typ === 'smart_scene') {
-        if (v === '1' || v === 'activate') return 'activate';
-        if (v === '0' || v === 'deactivate') return 'deactivate';
-    }
-    if (typ === 'scene') {
-        if (v === '0') return 'ignore';
-        if (v === '1' || v === 'active') return 'active';
-        if (v === 'static') return 'static';
-        if (v === 'dynamic' || v === 'dynamic_palette') return 'dynamic_palette';
-    }
-    return null;
-}
-
-function ausfuehren(entry, wert, enqueueRequest, put) {
-    const action = befehl(entry.hue_type, wert);
-    if (!action) return false;
-    if (action !== 'ignore') {
-        const ziel = entry.hue_type + '/' + entry.hue_uuid;
-        enqueueRequest('grouped_light', () => put(ziel, { recall: { action } }));
-    }
-    return true;
-}
-
 function zustand(typ, ressource) {
     if (typ === 'smart_scene') {
         if (ressource.state === 'active') return 1;
@@ -63,30 +14,57 @@ function zustand(typ, ressource) {
     return undefined;
 }
 
-function initial(daten, mapping, updateStatus) {
-    for (const m of mapping) {
-        if (!istSzene(m.hue_type)) continue;
-        const liste = daten[m.hue_type];
-        // Eine fehlgeschlagene Abfrage ist kein Nachweis einer Löschung.
-        if (!Array.isArray(liste)) continue;
-        const s = liste.find(e => e.id === m.hue_uuid);
-        const aktiv = s ? zustand(m.hue_type, s) : 0;
-        if (aktiv !== undefined) updateStatus(m.loxone_name, 'active', aktiv);
+// Pro Verbindung und Konfigurationsstand eine Instanz. Die Zuordnungen
+// kommen aus dem Szenenreiter, es gibt keine zweite Befehlsliste.
+function rueckmeldung(ziele, melden) {
+    const empfaenger = new Map();
+    const letzterWert = new Map();
+    for (const ziel of ziele) {
+        const { name, id, rtype, rid } = ziel;
+        if (!['scene', 'smart_scene'].includes(rtype) || !rid || !name ||
+            !Number.isInteger(id) || id < 1 || id > 98) continue;
+        const key = rtype + '/' + rid;
+        if (!empfaenger.has(key)) empfaenger.set(key, []);
+        empfaenger.get(key).push({ name, id });
     }
-}
 
-function ereignis(evt, mapping, updateStatus) {
-    if (!['add', 'update', 'delete'].includes(evt.type)) return;
-    for (const d of evt.data || []) {
-        if (!istSzene(d.type)) continue;
-        const aktiv = evt.type === 'delete' ? 0 : zustand(d.type, d);
-        if (aktiv === undefined) continue;
-        for (const m of mapping) {
-            if (m.hue_type === d.type && m.hue_uuid === d.id) {
-                updateStatus(m.loxone_name, 'active', aktiv);
+    function senden(key, wert) {
+        if (!empfaenger.has(key) || wert === undefined || letzterWert.get(key) === wert) return;
+        letzterWert.set(key, wert);
+        for (const { name, id } of empfaenger.get(key)) melden(name, id, wert);
+    }
+
+    // Erst den Eventstream verbinden, dann einmalig die Ressourcen lesen.
+    // Ein inzwischen gemeldeter Status hat Vorrang vor der älteren Antwort.
+    function initial(daten) {
+        for (const typ of ['scene', 'smart_scene']) {
+            const liste = daten?.[typ];
+            if (!Array.isArray(liste)) continue;
+            const index = new Map(liste.map(s => [s.id, s]));
+            for (const key of empfaenger.keys()) {
+                if (!key.startsWith(typ + '/') || letzterWert.has(key)) continue;
+                const s = index.get(key.slice(typ.length + 1));
+                senden(key, s ? zustand(typ, s) : 0);
             }
         }
     }
+
+    function ereignis(evt) {
+        if (!['add', 'update', 'delete'].includes(evt.type) || !Array.isArray(evt.data)) return;
+        for (const d of evt.data) {
+            const key = d.type + '/' + d.id;
+            senden(key, evt.type === 'delete' ? 0 : zustand(d.type, d));
+        }
+    }
+
+    // Auch ein noch laufender initialer Abruf darf nach einer Änderung
+    // der Zuordnungen keine alten Namen mehr veröffentlichen.
+    function beenden() {
+        empfaenger.clear();
+        letzterWert.clear();
+    }
+
+    return { initial, ereignis, beenden };
 }
 
-module.exports = { ressourcen, istSzene, ziele, ausfuehren, initial, ereignis };
+module.exports = { rueckmeldung };

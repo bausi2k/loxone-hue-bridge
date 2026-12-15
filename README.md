@@ -6,7 +6,7 @@
 
 Sie ermöglicht eine extrem schnelle, lokale Steuerung ohne Cloud-Verzögerung und nutzt die moderne Hue Event-Schnittstelle (SSE), um Statusänderungen in Echtzeit an Loxone (UDP) und MQTT Broker zurückzumelden.
 
-## 🚀 Features V2.20.1
+## 🚀 Features V2.21.0
 
 * **Nativer „Alles" Befehl:** Nutzt die Hue `bridge_home` API für blitzschnelles Ausschalten des gesamten Hauses.
 * **Hue Effekte & Alert:** Steuere Lampen mit atmosphärischen Effekten direkt aus Loxone:
@@ -14,15 +14,16 @@ Sie ermöglicht eine extrem schnelle, lokale Steuerung ohne Cloud-Verzögerung u
     * `/{name}/candle` / `/fire` / `/prism` / `/sparkle` → Persistente Atmosphäre-Effekte
     * `/{name}/noeffect` → Effekt stoppen
     * `/{name}/sunrise/30` → 30-Sekunden Sonnenaufgang (oder beliebige Dauer)
+* **Lichtstimmungen aus Loxone:** Der Ausgang M der Lichtsteuerung (Stimmungs-ID) ruft per `/{name}/id/<v>` eine Hue-Szene, dynamische Szene, Smart Scene, einen Effekt, ein schnelles Blinksignal (z. B. als Glocke) oder einen festen Wert ab. 0 ist Aus, 99 ist Viel Licht (100 % bei 4000 K), 98 ohne Zuordnung ein Sonnenaufgang. Die Zuordnung geschieht im Gerätedialog (Reiter „Szenen“), dort stehen auch alle bisher empfangenen IDs.
 * **Modularer Kern:** Hochperformante und wartbare Backend-Architektur durch saubere Modul-Trennung (`lib/`).
 * **Smart Setup:** Automatische Suche der Hue Bridge und Pairing per Web-Interface.
-* **Live Dashboard:** Echtzeit-Anzeige aller Lichter (mit Live-Werten für Kelvin/Hex/Dim), Sensoren und Batterieständen (inkl. Warnsystem bei ≤ 10 %).
+* **Live Dashboard:** Echtzeit-Anzeige aller Lichter (mit Live-Werten für Kelvin/Hex/Dim), Sensoren und Batterieständen (inkl. Warnsystem bei ≤ 10 %). Ein Klick auf ein Gerät öffnet seinen Dialog mit den Reitern Status, Einstellungen, Szenen und Technik.
 * **Oberfläche:** Hell-/Dunkelmodus (dreistufig, System als Vorgabe), linke Navigationsspalte mit Burgermenü auf dem Handy, Diagnose und System in Untertabs gegliedert, und ein Layout, das breite Bildschirme bis 1800 px nutzt.
 * **Smart Mapping:** Einfache Zuordnung per „Klick & Wähl" mit automatischer Duplikatsfilterung bei erkannten Befehlen.
 * **Erweiterter Diagnose-Tab:** Zeigt Gerätestatus nach Typ gruppiert, Zigbee-Konnektivität pro Gerät und eine vollständige Übersicht aller Lampen-Fähigkeiten (Dimmen, Farbe, Weißton, unterstützte Effekte). Ein Klick auf ein Gerät zeigt alle Informationen: Weißton-Bereich, Hersteller und Modell, Zigbee, Batterie, alle Dienste der Bridge und die Rohdaten.
 * **Neue Geräte melden:** Unbekannte Gerätemodelle werden einmal gemeldet und lassen sich als anonymisierter Bericht kopieren, speichern oder als GitHub-Issue vorbereiten. Nichts wird automatisch gesendet, die Meldung ist abschaltbar.
 * **Hinweis auf neue Versionen:** Die Bridge prüft einmal täglich, ob eine neuere stabile Version erschienen ist, und zeigt das im Portal und im Log an, dazu als Meldung an Loxone und MQTT. Sie aktualisiert sich nie selbst, die Prüfung ist abschaltbar.
-* **Automatisierte Tests:** Test-Infrastruktur auf Basis des nativen Node.js Test-Runners mit 770 Tests.
+* **Automatisierte Tests:** Test-Infrastruktur auf Basis des nativen Node.js Test-Runners mit 836 Tests.
 * **Persistent Logging (SQLite):** Dank nativer SQLite-Datenbank bleiben Logs auch nach Neustarts erhalten und sind extrem performant durchsuchbar (Volltextsuche & Filter). Automatische Rotation bei 50.000 Einträgen hält die Datenbank klein.
 * **Backup & Restore:** Lade deine komplette Konfiguration inkl. Mappings als Backup herunter und stelle sie bei Bedarf wieder her.
 * **Loxone Integration:**
@@ -181,6 +182,22 @@ Adresse: `http://<IP-DER-BRIDGE>:8555`
 | **Dimmen** | `/kueche/<v>` | Werte 2-100 % |
 | **Warmweiß** | `/kueche/<v>` | Smart Actuator Logik (z.B. `201002700`) |
 | **RGB** | `/kueche/<v>` | RGB Logik (R + G*1000 + B*1000000) |
+| **Stimmung** | `/kueche/id/<v>` | Ausgang M der Lichtsteuerung (Stimmungs-ID −3 bis 99) |
+
+**Stimmungen (Lichtsteuerung, Ausgang M):**
+Einen zweiten Virtuellen Ausgangsbefehl mit `/kueche/id/<v>` anlegen und mit dem Ausgang M verbinden. Die Zuordnung der IDs geschieht im Dialog des Lichts oder der Gruppe im Reiter „Szenen“.
+
+| ID | Wirkung |
+| --- | --- |
+| 0 | Aus |
+| 1–97 | zugeordnetes Ziel: Szene, dynamische Szene, Smart Scene (nur Gruppen), Effekt, Zeit-Effekt, Signal oder fester Wert |
+| 98 | Wecker: ohne Zuordnung Sonnenaufgang über 3 Minuten |
+| 99 | Viel Licht: 100 % bei 4000 K (gilt auch bei Alarm, das Blinken über die Lichtkreise bleibt) |
+| −1, −3 | benutzerdefiniert bzw. gemischt: es gelten wieder die Sollwerte |
+
+Ein **Signal** blinkt einige Sekunden (weiß oder in einer Farbe) und kehrt dann von selbst in den vorigen Zustand zurück, es eignet sich als Glocke oder Hinweis.
+
+Solange eine zugeordnete Stimmung (außer einem Signal) aktiv ist, ignoriert die Bridge die Sollwerte der Lichtkreise für diesen Eintrag und, bei einer Gruppe, für ihre Lampen. Sonst würde der Sollwert, den Loxone mit jeder Stimmung schickt, die Szene sofort überschreiben.
 
 **Sensoren (UDP Eingang):**
 Port: 7000 (Standard)
