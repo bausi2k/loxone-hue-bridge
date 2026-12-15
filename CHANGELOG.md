@@ -6,6 +6,35 @@ Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 und dieses Projekt hält sich an [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 [![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://www.buymeacoffee.com/bausi2k)
 
+## [2.21.0] - 2026-12-15
+**Lichtstimmungen aus Loxone** – Die Stimmungs-ID der Loxone-Lichtsteuerung ruft Hue-Szenen, Effekte und Blinksignale ab. Der Gerätedialog ist in Reiter gegliedert.
+
+### ✨ Neu
+- **Neuer Befehl `/{name}/id/<v>`** für den Ausgang M der Lichtsteuerung (−3 bis 99).
+- **Zuordnung im Gerätedialog.** Unter „Szenen“ lassen sich die IDs 1 bis 98 zuordnen:
+  - einer Hue-Szene, dynamischen Szene oder Smart Scene (nur Gruppen),
+  - einem Effekt oder Zeit-Effekt,
+  - einem Blinksignal,
+  - einem festen Wert.
+
+  Jede Zeile hat einen Test-Knopf.
+- **Signal (schnelles Blinken)** für Glocke oder Hinweis. Die Lampen blinken einige Sekunden, weiß oder in einer wählbaren Farbe. Danach kehren sie von selbst in den vorigen Zustand zurück. Standard sind 3 Sekunden, möglich sind 1 bis 600.
+- **Empfangene IDs sichtbar.** Die Bridge zählt jede ID, die von Loxone kommt, und zeigt nicht zugeordnete mit Anzahl und Zeitpunkt an.
+- **Feste IDs:** 0 = Aus, 99 = Viel Licht (100 % bei 4000 K), 98 ohne Zuordnung = Sonnenaufgang über 3 Minuten.
+- **Gerätedialog in Reitern:** Status, Einstellungen, Szenen, Technik. Vorher war der Dialog rund drei Bildschirme lang. Sensoren und Schalter zeigen nur Status und Technik. Der zuletzt gewählte Reiter wird gemerkt, lange Erklärtexte stehen hinter „Mehr …“.
+
+### 📐 Hinweise
+- **Stimmung vor Sollwert.** Loxone schickt mit jeder Stimmung auch die Sollwerte der Lichtkreise. Solange eine zugeordnete Stimmung aktiv ist, ignoriert die Bridge diese Sollwerte, und zwar für den Eintrag und für die Lampen seiner Gruppe. −1, −3, 0 und 99 geben sie wieder frei.
+- **99 und Signale sperren nicht.** Loxone meldet einen Alarm ebenfalls als 99. Ein Signal kehrt von selbst zurück.
+- Ein Effekt wie `candle` endet, sobald Loxone einen Sollwert schickt. Über `/{name}/id/<v>` mit Zuordnung ist er geschützt, beim direkten Befehl `/{name}/candle` nicht.
+- Nach einem Szenenabruf verwirft die Bridge offene Nachprüfungen des letzten Sollwerts, damit sie die Szene nicht „korrigiert“.
+- Die Zuordnungen liegen in `data/stimmungen.json` und sind Teil des Backups. Wird ein Loxone-Name umbenannt, muss die Zuordnung neu angelegt werden.
+- Ein Test aus dem Gerätedialog steht im Log mit `[Test]`.
+- Enthält die Weißton-Korrektur aus 2.20.1.
+
+### 🧪 Tests
+- Abdeckung von 774 auf 836 Tests erweitert.
+
 ## [2.20.1] - 2026-12-14
 **Weißton wieder wie bis 2.19** – Die Umstellung auf echte Kelvin in 2.20.0 hat alle in Loxone eingestellten Weißtöne verschoben. Sie wird zurückgenommen.
 
